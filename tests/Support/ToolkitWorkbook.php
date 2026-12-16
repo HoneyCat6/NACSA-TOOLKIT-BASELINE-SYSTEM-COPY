@@ -20,13 +20,17 @@ class ToolkitWorkbook
 
     public const QuestionnaireSheet = 'CS Baseline Questionnaires';
 
+    public const ModelSheet = 'CS Baseline Model';
+
+    public const ScoringSheet = 'CS Baseline Scoring Dashboard';
+
     /**
      * @var array<string, array{first_row: int, last_row: int, question_count: int}>|null
      */
     private static ?array $elements = null;
 
     /**
-     * @var array<string, array<string, ?string>> sheet name => cell reference => typed value (null = blank)
+     * @var array<string, array<string, ?string>> sheet name => cell reference => typed value or "=formula" (null = blank)
      */
     private array $cells = [];
 
@@ -99,6 +103,31 @@ class ToolkitWorkbook
         return $this;
     }
 
+    /**
+     * A later toolkit version: the official file plus a PROTECT element, "Cloud Security", at rows 128–130.
+     */
+    public static function blankWithCloudSecurity(): self
+    {
+        $workbook = self::blank();
+        $questions = ['a) Is there a cloud security policy?', 'b) Is the policy applied?', 'c) Is the policy reviewed annually?'];
+
+        foreach (['C' => 'PROTECT', 'D' => 'Cloud', 'E' => 'Cloud Security', 'F' => 'Cloud services are secured'] as $column => $value) {
+            $workbook->setCell(self::QuestionnaireSheet, $column.'128', $value);
+        }
+
+        foreach ($questions as $offset => $question) {
+            $workbook->setCell(self::QuestionnaireSheet, 'G'.(128 + $offset), $question);
+        }
+
+        foreach (['F' => 'Cloud Security', 'J' => 'a) Policy established.', 'K' => 'b) Policy applied.', 'L' => 'c) Policy reviewed.'] as $column => $value) {
+            $workbook->setCell(self::ModelSheet, $column.'37', $value);
+        }
+
+        return $workbook
+            ->setCell(self::ScoringSheet, 'D36', "=COUNTIF('CS Baseline Questionnaires'!H128:H130, \"Yes\")")
+            ->setCell(self::ScoringSheet, 'E36', '=IF(D36=0,0,IF(D36=1,1,IF(D36=2,2,IF(D36=3,3))))');
+    }
+
     public function renameSheet(string $from, string $to): self
     {
         $this->renamedSheets[$from] = $to;
@@ -169,11 +198,13 @@ class ToolkitWorkbook
                 }
 
                 $style = preg_match('/\ss="(\d+)"/', $match[1], $styleMatch) === 1 ? " s=\"{$styleMatch[1]}\"" : '';
-                $replacement = $value === null
-                    ? "<c r=\"{$reference}\"{$style}/>"
-                    : "<c r=\"{$reference}\"{$style} t=\"inlineStr\"><is><t xml:space=\"preserve\">".htmlspecialchars($value, ENT_XML1).'</t></is></c>';
+                $replacement = match (true) {
+                    $value === null => "<c r=\"{$reference}\"{$style}/>",
+                    str_starts_with($value, '=') => "<c r=\"{$reference}\"{$style}><f>".htmlspecialchars(substr($value, 1), ENT_XML1).'</f></c>',
+                    default => "<c r=\"{$reference}\"{$style} t=\"inlineStr\"><is><t xml:space=\"preserve\">".htmlspecialchars($value, ENT_XML1).'</t></is></c>',
+                };
 
-                $xml = preg_replace($pattern, $replacement, $xml, 1);
+                $xml = preg_replace($pattern, addcslashes($replacement, '\\$'), $xml, 1);
             }
 
             $zip->addFromString($entry, $xml);

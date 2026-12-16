@@ -186,7 +186,9 @@ class SimulationService
 
     private function applicableCount(?Assessment $baseline): int
     {
-        return (int) config('ncsb.element_count') - count($baseline?->disabledCoreCodes() ?? []);
+        return $baseline === null
+            ? (int) config('ncsb.element_count')
+            : $baseline->coreElementCount() - count($baseline->disabledCoreCodes());
     }
 
     /**

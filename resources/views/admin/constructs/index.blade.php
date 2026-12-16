@@ -42,11 +42,11 @@
                 @if ($sector->code_of_practice)
                     <p class="text-muted small mb-1">{{ $sector->code_of_practice }}</p>
                 @endif
-                <p class="text-muted small mb-3">Changes take effect on the next upload for this sector.</p>
+                <p class="text-muted small mb-3">Changes take effect on the next assessment for this sector, including ones in progress.</p>
 
                 <div class="card shadow-sm mb-4">
                     <div class="card-header bg-white">
-                        <h3 class="h6 mb-0">Core NCSB v1.4 constructs</h3>
+                        <h3 class="h6 mb-0">Core NCSB {{ $template?->version }} constructs</h3>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-sm align-middle mb-0">
@@ -59,7 +59,7 @@
                             </thead>
                             <tbody>
                                 @foreach ($core as $element)
-                                    @php($override = $overrides->get($element->id))
+                                    @php($override = $overrides->get($element->code))
                                     @php($disabled = $override?->status === App\Models\SectorCoreConstruct::Disabled)
                                     <tr>
                                         <th scope="row" class="fw-normal">

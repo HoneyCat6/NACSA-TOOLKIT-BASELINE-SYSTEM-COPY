@@ -25,7 +25,7 @@ class DeleteAssessmentTest extends TestCase
 
         $this->signIn($officer)->delete(route('assessments.destroy', $latest), ['reason' => 'Wrong file uploaded'])
             ->assertRedirect(route('assessments.index'))
-            ->assertSessionHas('status', 'Cycle 2026 H1 was deleted. You can upload a corrected file as a new cycle.');
+            ->assertSessionHas('status', 'Cycle 2026 H1 was deleted. You can record a corrected assessment as a new cycle.');
 
         $this->assertModelMissing($latest);
         $this->assertDatabaseMissing('assessment_elements', ['assessment_id' => $latest->id]);

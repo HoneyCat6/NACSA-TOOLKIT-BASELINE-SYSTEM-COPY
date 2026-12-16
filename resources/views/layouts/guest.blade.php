@@ -11,7 +11,7 @@
     <div class="container-fluid min-vh-100">
         <div class="row min-vh-100">
             <div class="col-lg-5 d-none d-lg-flex flex-column justify-content-center bg-dark text-white p-5">
-                <p class="text-uppercase small text-white-50 mb-2">National Cyber Security Baseline v1.4</p>
+                <p class="text-uppercase small text-white-50 mb-2">National Cyber Security Baseline</p>
                 <h1 class="display-6 fw-semibold">NACSA Toolkit Baseline System</h1>
                 <p class="lead text-white-50 mt-3">
                     Continuous maturity monitoring, executive reporting and compliance tracking

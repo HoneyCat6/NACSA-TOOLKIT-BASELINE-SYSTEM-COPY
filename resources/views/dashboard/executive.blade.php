@@ -28,7 +28,7 @@
                             ])
                             <span class="ms-1">score <strong>{{ $latest->overallScoreLabel() }}</strong></span>
                         </div>
-                        <div class="small text-muted mt-1">Share of the 33 baseline controls with at least one measure in place (0–1).</div>
+                        <div class="small text-muted mt-1">Share of the {{ $latest->coreElementCount() }} baseline controls with at least one measure in place (0–1).</div>
                         <div class="small text-muted mt-2">This status is an indicative reading of the self-assessment, not a legal determination.</div>
                     </div>
                 </div>
@@ -61,7 +61,7 @@
                         <a href="{{ route('heatmap.index') }}" class="card shadow-sm h-100 text-decoration-none text-body">
                             <div class="card-body">
                                 <div class="fw-semibold">Control heatmap →</div>
-                                <div class="small text-muted">Where each of the 33 controls stands, and what to fix first</div>
+                                <div class="small text-muted">Where each control stands, and what to fix first</div>
                             </div>
                         </a>
                     </div>

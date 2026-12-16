@@ -229,7 +229,7 @@ class UploadAssessmentTest extends TestCase
     {
         $this->signIn(User::factory()->complianceOfficer()->create())
             ->post('/assessments', $this->payload(UploadedFile::fake()->create('toolkit.csv', 10, 'text/csv')))
-            ->assertSessionHasErrors(['file' => 'Only the official NCSB v1.4 toolkit (.xlsx) can be uploaded.']);
+            ->assertSessionHasErrors(['file' => 'Only the official NCSB toolkit (.xlsx) can be uploaded.']);
     }
 
     public function test_rejects_a_file_larger_than_10_mb(): void

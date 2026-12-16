@@ -71,7 +71,7 @@
                         <div class="small text-muted mb-1">Elements declined</div>
                         <div class="fs-4 fw-semibold @if ($decliningElementCount > 0) text-danger @endif">
                             {{ $latestTrend ? $decliningElementCount : '—' }}
-                            @if ($decliningElementCount > 0)<span class="fs-6">▼ of 33</span>@endif
+                            @if ($decliningElementCount > 0)<span class="fs-6">▼ of {{ count($elementHistory) }}</span>@endif
                         </div>
                         <div class="small text-muted">{{ $latestTrend ? 'Element maturity level fell in the latest cycle' : 'Needs a second cycle' }}</div>
                     </div>
@@ -97,7 +97,7 @@
                 <div class="card shadow-sm h-100">
                     <div class="card-header bg-white">
                         <h2 class="h5 mb-0">Overall score across cycles</h2>
-                        <div class="small text-muted">Share of the 33 elements with at least one control implemented (0–1)</div>
+                        <div class="small text-muted">Share of the elements with at least one control implemented (0–1)</div>
                     </div>
                     <div class="card-body">
                         <div style="position: relative; height: 340px;">
@@ -139,7 +139,7 @@
         <div class="card shadow-sm mb-4">
             <div class="card-header bg-white">
                 <h2 class="h5 mb-0">Element maturity across cycles</h2>
-                <div class="small text-muted">Level 0–3 of each of the 33 NCSB v1.4 elements in every cycle. Elements whose level fell in the latest cycle are marked ▼.</div>
+                <div class="small text-muted">Level 0–3 of each NCSB element in every cycle. Elements whose level fell in the latest cycle are marked ▼.</div>
             </div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">

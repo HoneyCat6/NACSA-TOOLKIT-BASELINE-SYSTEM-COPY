@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesCycleDate;
 use App\Models\Assessment;
 use App\Services\AssessmentImportService;
 use Illuminate\Contracts\Validation\Validator;
@@ -14,6 +15,8 @@ use Illuminate\Validation\Rule;
  */
 class UploadAssessmentRequest extends FormRequest
 {
+    use ValidatesCycleDate;
+
     public function authorize(): bool
     {
         return $this->user()->can('create', Assessment::class);
@@ -42,7 +45,7 @@ class UploadAssessmentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'file.extensions' => 'Only the official NCSB v1.4 toolkit (.xlsx) can be uploaded.',
+            'file.extensions' => 'Only the official NCSB toolkit (.xlsx) can be uploaded.',
             'file.mimes' => 'The file is not a valid .xlsx workbook.',
             'file.max' => 'The file must not be larger than '.(config('ncsb.max_upload_kb') / 1024).' MB.',
             'cycle_label.unique' => 'This cycle label is already used by another assessment.',
@@ -57,15 +60,8 @@ class UploadAssessmentRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
-                if ($validator->errors()->hasAny(['assessment_date', 'sector_id'])) {
-                    return;
-                }
-
-                $sectorId = $this->filled('sector_id') ? $this->integer('sector_id') : null;
-                $latest = Assessment::query()->where('sector_id', $sectorId)->newestFirst()->first();
-
-                if ($latest !== null && $this->date('assessment_date')->lte($latest->assessment_date)) {
-                    $validator->errors()->add('assessment_date', "The assessment date must be later than the latest cycle, {$latest->cycle_label} ({$latest->assessment_date->format('j M Y')}).");
+                if (! $validator->errors()->hasAny(['assessment_date', 'sector_id'])) {
+                    $this->assertLaterThanLatestCycle($validator, $this->filled('sector_id') ? $this->integer('sector_id') : null);
                 }
             },
             function (Validator $validator): void {

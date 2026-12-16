@@ -1,12 +1,13 @@
 @extends('layouts.app')
 
-@section('title', 'Upload assessment')
+@section('title', 'Upload completed toolkit')
 
 @section('content')
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-        <h1 class="h3 mb-0">Upload assessment</h1>
-        <span class="badge text-bg-dark">Template: NCSB {{ config('ncsb.template_version') }}</span>
+        <h1 class="h3 mb-0">Upload completed toolkit</h1>
+        <span class="badge text-bg-dark">Template: NCSB {{ $templateVersions->isEmpty() ? config('ncsb.template_version') : $templateVersions->join(', ') }}</span>
     </div>
+    <p class="text-muted">No Excel file? <a href="{{ route('assessments.drafts.create') }}">Answer the questionnaire in the system</a> instead.</p>
 
     <div class="row g-4">
         <div class="col-lg-6">

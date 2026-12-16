@@ -55,7 +55,7 @@ class ForecastAssessmentSeeder extends Seeder
 
         $uploader = User::query()->where('role', Role::ComplianceOfficer)->where('is_active', true)->orderBy('id')->first()
             ?? throw new RuntimeException('No active Compliance Officer. Run `php artisan db:seed` first.');
-        $elements = NcsbElement::query()->orderBy('sort_order')->get();
+        $elements = NcsbElement::query()->current()->orderBy('sort_order')->get();
 
         if ($elements->count() !== 33) {
             throw new RuntimeException('Seed the 33 NCSB reference elements with `php artisan db:seed` first.');

@@ -13,7 +13,7 @@
                 </li>
                 @can('viewAny', App\Models\Assessment::class)
                     <li class="nav-item">
-                        <a class="nav-link @if (request()->routeIs('assessments.index', 'assessments.show')) active @endif"
+                        <a class="nav-link @if (request()->routeIs('assessments.index', 'assessments.show', 'assessments.drafts.*')) active @endif"
                            href="{{ route('assessments.index') }}">Assessments</a>
                     </li>
                 @endcan
@@ -69,6 +69,12 @@
                            href="{{ route('admin.settings.edit') }}">Settings</a>
                     </li>
                 @endif
+                @can('viewAny', App\Models\NcsbTemplate::class)
+                    <li class="nav-item">
+                        <a class="nav-link @if (request()->routeIs('templates.*')) active @endif"
+                           href="{{ route('templates.index') }}">Templates</a>
+                    </li>
+                @endcan
                 @can('create', App\Models\Assessment::class)
                     <li class="nav-item">
                         <a class="nav-link @if (request()->routeIs('assessments.upload')) active @endif"

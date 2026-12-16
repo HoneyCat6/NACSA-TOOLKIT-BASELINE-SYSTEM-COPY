@@ -47,6 +47,41 @@ class Assessment extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /** @return BelongsTo<NcsbTemplate, $this> */
+    public function template(): BelongsTo
+    {
+        return $this->belongsTo(NcsbTemplate::class, 'ncsb_template_id');
+    }
+
+    /**
+     * Core elements in the template this cycle was assessed with, N/A ones included.
+     */
+    public function coreElementCount(): int
+    {
+        return $this->template?->element_count ?? config('ncsb.element_count');
+    }
+
+    /**
+     * Answered in the system rather than uploaded as a workbook (DECISIONS D-73).
+     */
+    public function wasCompletedInSystem(): bool
+    {
+        return $this->stored_path === null;
+    }
+
+    public function sourceLabel(): string
+    {
+        return $this->original_filename ?? 'Completed in the system';
+    }
+
+    /**
+     * False when the two cycles used templates that score differently, so a change in level may not be real (DECISIONS D-75).
+     */
+    public function usesComparableTemplate(self $other): bool
+    {
+        return $this->template === null || $other->template === null || $this->template->isComparableTo($other->template);
+    }
+
     /** @return BelongsTo<Sector, $this> */
     public function sector(): BelongsTo
     {

@@ -48,7 +48,7 @@ class DemoAssessmentSeeder extends Seeder
         $uploader = User::query()->where('role', Role::ComplianceOfficer)->where('is_active', true)->orderBy('id')->first()
             ?? throw new RuntimeException('No active Compliance Officer. Run `php artisan db:seed` first.');
 
-        $elements = NcsbElement::query()->orderBy('sort_order')->get();
+        $elements = NcsbElement::query()->current()->orderBy('sort_order')->get();
 
         foreach (self::Cycles as $cycle => [$label, $date]) {
             if (Assessment::query()->where('cycle_label', $label)->exists()) {

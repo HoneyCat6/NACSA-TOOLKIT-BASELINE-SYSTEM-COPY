@@ -37,7 +37,9 @@ class SectorConstructService
     {
         return DB::transaction(function () use ($sector, $element, $status, $reason, $actor): bool {
             $sector = Sector::query()->lockForUpdate()->findOrFail($sector->id);
-            $override = $sector->coreConstructs()->firstOrNew(['ncsb_element_id' => $element->id]);
+            // The same control keeps its code across template versions, so its applicability does too (DECISIONS D-70).
+            $override = $sector->coreConstructs()->whereRelation('ncsbElement', 'code', $element->code)->first()
+                ?? $sector->coreConstructs()->make(['ncsb_element_id' => $element->id]);
             $previous = $override->status ?? SectorCoreConstruct::Active;
 
             if ($previous === $status) {

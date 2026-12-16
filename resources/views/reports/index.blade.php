@@ -20,7 +20,7 @@
             <div class="card-body text-center py-5">
                 @if ($canGenerate)
                     <p class="lead mb-1">No assessment cycles yet</p>
-                    <p class="text-muted mb-3">Upload a completed NCSB v1.4 toolkit, then generate its executive report here.</p>
+                    <p class="text-muted mb-3">Complete an NCSB assessment, then generate its executive report here.</p>
                     <a href="{{ route('assessments.upload') }}" class="btn btn-primary">Upload assessment</a>
                 @else
                     <p class="lead mb-1">No executive reports yet</p>

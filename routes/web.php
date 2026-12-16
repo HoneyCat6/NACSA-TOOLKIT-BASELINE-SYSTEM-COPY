@@ -6,12 +6,14 @@ use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\AssessmentController;
+use App\Http\Controllers\AssessmentDraftController;
 use App\Http\Controllers\AuditTrailController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeadlineAcknowledgementController;
 use App\Http\Controllers\DeadlineController;
 use App\Http\Controllers\HeatmapController;
+use App\Http\Controllers\NcsbTemplateController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ReportController;
@@ -74,6 +76,14 @@ Route::middleware(['auth', 'mfa'])->group(function () {
             Route::get('/assessments', [AssessmentController::class, 'index'])->name('assessments.index');
             Route::get('/assessments/upload', [AssessmentController::class, 'showUpload'])->name('assessments.upload');
             Route::post('/assessments', [AssessmentController::class, 'store'])->name('assessments.store');
+
+            Route::get('/assessments/drafts/create', [AssessmentDraftController::class, 'create'])->name('assessments.drafts.create');
+            Route::post('/assessments/drafts', [AssessmentDraftController::class, 'store'])->name('assessments.drafts.store');
+            Route::get('/assessments/drafts/{draft}', [AssessmentDraftController::class, 'show'])->name('assessments.drafts.show');
+            Route::patch('/assessments/drafts/{draft}', [AssessmentDraftController::class, 'update'])->name('assessments.drafts.update');
+            Route::post('/assessments/drafts/{draft}/submit', [AssessmentDraftController::class, 'submit'])->name('assessments.drafts.submit');
+            Route::delete('/assessments/drafts/{draft}', [AssessmentDraftController::class, 'destroy'])->name('assessments.drafts.destroy');
+
             Route::get('/assessments/{assessment}', [AssessmentController::class, 'show'])->name('assessments.show');
             Route::delete('/assessments/{assessment}', [AssessmentController::class, 'destroy'])->name('assessments.destroy');
             Route::post('/alerts/acknowledge-all', [AlertController::class, 'acknowledgeAll'])->name('alerts.acknowledge-all');
@@ -90,6 +100,13 @@ Route::middleware(['auth', 'mfa'])->group(function () {
             Route::post('/deadlines/{deadline}/met', [DeadlineController::class, 'markMet'])->name('deadlines.met');
             Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
             Route::get('/audit-trail', [AuditTrailController::class, 'index'])->name('audit-trail.index');
+        });
+
+        Route::middleware('role:compliance_officer,admin')->group(function () {
+            Route::get('/templates', [NcsbTemplateController::class, 'index'])->name('templates.index');
+            Route::post('/templates', [NcsbTemplateController::class, 'store'])->middleware('throttle:10,1')->name('templates.store');
+            Route::get('/templates/{template}', [NcsbTemplateController::class, 'show'])->name('templates.show');
+            Route::post('/templates/{template}/current', [NcsbTemplateController::class, 'makeCurrent'])->name('templates.current');
         });
 
         Route::middleware('role:compliance_officer,executive_reviewer')->group(function () {

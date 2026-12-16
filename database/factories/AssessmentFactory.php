@@ -8,6 +8,7 @@ use App\Enums\ElementStatus;
 use App\Enums\MaturityLevel;
 use App\Models\Assessment;
 use App\Models\NcsbElement;
+use App\Models\NcsbTemplate;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -32,6 +33,7 @@ class AssessmentFactory extends Factory
 
         return [
             'created_by' => User::factory()->complianceOfficer(),
+            'ncsb_template_id' => fn (): ?int => NcsbTemplate::current()?->id,
             'assessment_date' => fake()->unique()->dateTimeBetween('-5 years', '-1 day'),
             'cycle_label' => 'Cycle '.fake()->unique()->numerify('#####'),
             'original_filename' => 'NCSB-SelfAssessment-v1.4.xlsx',
@@ -66,7 +68,7 @@ class AssessmentFactory extends Factory
 
         return $this
             ->state(function () use ($levelOf): array {
-                $references = NcsbElement::query()->orderBy('sort_order')->get();
+                $references = NcsbElement::query()->current()->orderBy('sort_order')->get();
                 $scored = $references->reject(fn (NcsbElement $element): bool => $levelOf($element) === null);
                 $overallScore = round($scored->filter(fn (NcsbElement $element): bool => $levelOf($element) >= 1)->count() / $references->count(), 3);
 
@@ -84,7 +86,7 @@ class AssessmentFactory extends Factory
                 ];
             })
             ->afterCreating(function (Assessment $assessment) use ($levelOf): void {
-                $assessment->elements()->createMany(NcsbElement::query()->orderBy('sort_order')->get()->map(function (NcsbElement $element) use ($levelOf): array {
+                $assessment->elements()->createMany(NcsbElement::query()->current()->orderBy('sort_order')->get()->map(function (NcsbElement $element) use ($levelOf): array {
                     $level = $levelOf($element);
                     $yesCount = $level === null || $level === 0 ? 0 : $element->{'threshold_l'.$level};
 

@@ -9,7 +9,7 @@
                     'label' => $latest->overall_band->value,
                 ])
                 <span class="ms-1">overall score <strong>{{ $latest->overallScoreLabel() }}</strong></span>
-                <span class="small text-muted">(share of the 33 elements with at least one control implemented)</span>
+                <span class="small text-muted">(share of the {{ $latest->coreElementCount() }} elements with at least one control implemented)</span>
             </div>
         </div>
         <div class="d-flex gap-2">

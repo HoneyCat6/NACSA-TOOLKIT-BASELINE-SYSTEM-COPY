@@ -5,6 +5,7 @@ namespace App\Services;
 use App\DataObjects\ParsedAssessment;
 use App\Exceptions\TemplateValidationException;
 use App\Models\NcsbElement;
+use App\Models\NcsbTemplate;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
@@ -13,7 +14,9 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Validates an uploaded workbook against the NCSB v1.4 template and extracts the 125 raw responses (PRD §7.2).
+ * Validates an uploaded workbook against the known NCSB templates and extracts its raw responses (PRD §7.2).
+ *
+ * The workbook carries no version marker (D-10), so it is matched by structure, the current template first.
  *
  * Score cells inside the workbook are never read — everything is recomputed by ScoringService.
  */
@@ -28,20 +31,38 @@ class ExcelParserService
      */
     public function parse(string $path, array $disabledCodes = []): ParsedAssessment
     {
-        $elements = NcsbElement::query()->orderBy('sort_order')->get();
+        $templates = NcsbTemplate::query()->with('elements')->orderByDesc('is_current')->orderByDesc('id')->get();
 
-        if ($elements->count() !== config('ncsb.element_count')) {
+        if ($templates->isEmpty()) {
             throw new RuntimeException('Reference data not seeded. Run `php artisan db:seed --class=NcsbElementSeeder`.');
         }
 
-        $questionnaire = $this->loadQuestionnaire($path);
-        $this->assertQuestionsMatch($questionnaire, $elements);
-        $this->assertElementNamesMatch($questionnaire, $elements);
+        $sheetNames = $this->sheetNames($path);
+        $questionnaire = null;
+        $mismatch = null;
 
-        return $this->extract($questionnaire, $elements->reject(fn (NcsbElement $element): bool => in_array($element->code, $disabledCodes, true)));
+        foreach ($templates as $template) {
+            try {
+                $this->assertSheetsMatch($sheetNames, $template);
+                $questionnaire ??= $this->loadQuestionnaire($path);
+                $this->assertQuestionsMatch($questionnaire, $template);
+                $this->assertElementNamesMatch($questionnaire, $template);
+            } catch (TemplateValidationException $exception) {
+                $mismatch ??= $exception;
+
+                continue;
+            }
+
+            return $this->extract($questionnaire, $template, $disabledCodes);
+        }
+
+        throw $mismatch;
     }
 
-    private function loadQuestionnaire(string $path): Worksheet
+    /**
+     * @return list<string>
+     */
+    private function sheetNames(string $path): array
     {
         $reader = new Xlsx;
 
@@ -55,7 +76,12 @@ class ExcelParserService
             throw new TemplateValidationException(self::UnreadableMessage);
         }
 
-        $this->assertSheetsMatch($sheetNames);
+        return $sheetNames;
+    }
+
+    private function loadQuestionnaire(string $path): Worksheet
+    {
+        $reader = new Xlsx;
 
         try {
             $reader->setReadDataOnly(true);
@@ -68,41 +94,40 @@ class ExcelParserService
     }
 
     /**
-     * D-10 (a): all six sheet names must match exactly, with nothing added.
+     * D-10 (a): the sheet names must match exactly, with nothing added.
      *
      * @param  list<string>  $sheetNames
      */
-    private function assertSheetsMatch(array $sheetNames): void
+    private function assertSheetsMatch(array $sheetNames, NcsbTemplate $template): void
     {
-        foreach (config('ncsb.sheets') as $expected) {
+        foreach ($template->layout['sheets'] as $expected) {
             if (! in_array($expected, $sheetNames, true)) {
-                throw new TemplateValidationException("Sheet '{$expected}' missing. Upload the unmodified NCSB v1.4 toolkit.");
+                throw new TemplateValidationException("Sheet '{$expected}' missing. Upload the unmodified NCSB {$template->version} toolkit.");
             }
         }
 
         foreach ($sheetNames as $actual) {
-            if (! in_array($actual, config('ncsb.sheets'), true)) {
-                throw new TemplateValidationException("Unexpected sheet '{$actual}'. The workbook has been modified from the NCSB v1.4 template.");
+            if (! in_array($actual, $template->layout['sheets'], true)) {
+                throw new TemplateValidationException("Unexpected sheet '{$actual}'. The workbook has been modified from the NCSB {$template->version} template.");
             }
         }
     }
 
     /**
-     * D-10 (b, c): the 125 question texts must sit at their seeded rows.
-     *
-     * @param  Collection<int, NcsbElement>  $elements
+     * D-10 (b, c): every question text must sit at its recorded row.
      */
-    private function assertQuestionsMatch(Worksheet $questionnaire, Collection $elements): void
+    private function assertQuestionsMatch(Worksheet $questionnaire, NcsbTemplate $template): void
     {
-        $column = config('ncsb.questionnaire.question_column');
+        $column = $template->layout['question_column'];
+        $firstRow = $template->elements->first()->first_row;
 
-        foreach ($elements as $element) {
+        foreach ($template->elements as $element) {
             foreach ($element->questions as $offset => $expected) {
                 $row = $element->first_row + $offset;
 
                 if ($this->normaliseText($questionnaire->getCell($column.$row)->getValue()) !== $this->normaliseText($expected)) {
                     throw new TemplateValidationException(
-                        "Question {$this->questionNumber($row)} (row {$row}) does not match the NCSB v1.4 template.",
+                        "Question {$this->questionNumber($row, $firstRow)} (row {$row}) does not match the NCSB {$template->version} template.",
                     );
                 }
             }
@@ -111,30 +136,29 @@ class ExcelParserService
 
     /**
      * D-10 (d): each element name must appear at its start row.
-     *
-     * @param  Collection<int, NcsbElement>  $elements
      */
-    private function assertElementNamesMatch(Worksheet $questionnaire, Collection $elements): void
+    private function assertElementNamesMatch(Worksheet $questionnaire, NcsbTemplate $template): void
     {
-        $column = config('ncsb.questionnaire.element_column');
+        $column = $template->layout['element_column'];
 
-        foreach ($elements as $element) {
+        foreach ($template->elements as $element) {
             $actual = $questionnaire->getCell($column.$element->first_row)->getValue();
 
             if ($this->normaliseText($actual) !== $this->normaliseText($element->name)) {
                 throw new TemplateValidationException(
-                    "Element '{$element->name}' not found at row {$element->first_row}. The workbook does not match the NCSB v1.4 template.",
+                    "Element '{$element->name}' not found at row {$element->first_row}. The workbook does not match the NCSB {$template->version} template.",
                 );
             }
         }
     }
 
     /**
-     * @param  Collection<int, NcsbElement>  $elements
+     * @param  list<string>  $disabledCodes
      */
-    private function extract(Worksheet $questionnaire, Collection $elements): ParsedAssessment
+    private function extract(Worksheet $questionnaire, NcsbTemplate $template, array $disabledCodes): ParsedAssessment
     {
-        $column = config('ncsb.questionnaire.response_column');
+        $column = $template->layout['response_column'];
+        $elements = $template->elements->reject(fn (NcsbElement $element): bool => in_array($element->code, $disabledCodes, true));
         $rawAnswers = [];
 
         foreach ($elements as $element) {
@@ -144,7 +168,7 @@ class ExcelParserService
             }
         }
 
-        return $this->interpretAnswers($elements, $rawAnswers);
+        return $this->interpretAnswers($elements, $rawAnswers, $template);
     }
 
     /**
@@ -152,9 +176,11 @@ class ExcelParserService
      *
      * @param  Collection<int, NcsbElement>  $elements  in questionnaire order
      * @param  array<string, list<mixed>>  $rawAnswers  element code => cell values in question order
+     * @param  ?NcsbTemplate  $template  the version answered; null means the current one
      */
-    public function interpretAnswers(Collection $elements, array $rawAnswers): ParsedAssessment
+    public function interpretAnswers(Collection $elements, array $rawAnswers, ?NcsbTemplate $template = null): ParsedAssessment
     {
+        $firstRow = ($template?->elements->first() ?? $elements->first())?->first_row ?? 0;
         $responsesByElement = [];
         $unansweredCodes = [];
         $defaultedCellCount = 0;
@@ -172,7 +198,7 @@ class ExcelParserService
                 $answer = $this->interpret($raw);
 
                 if ($answer === null && $raw !== '') {
-                    $warnings[] = "Question {$this->questionNumber($row)} (row {$row}): \"{$raw}\" is not Yes or No and was treated as No.";
+                    $warnings[] = "Question {$this->questionNumber($row, $firstRow)} (row {$row}): \"{$raw}\" is not Yes or No and was treated as No.";
                     $answer = false;
                 }
 
@@ -183,7 +209,7 @@ class ExcelParserService
 
                     // D-13: still counted, as the toolkit's COUNTIF does.
                     if ($answer && $hasNo && ! $warnedYesAfterNo) {
-                        $warnings[] = "{$element->code} {$element->name}: \"Yes\" at question {$this->questionNumber($row)} (row {$row}) follows a \"No\". It was counted, but the toolkit expects the remaining questions to be skipped after a \"No\".";
+                        $warnings[] = "{$element->code} {$element->name}: \"Yes\" at question {$this->questionNumber($row, $firstRow)} (row {$row}) follows a \"No\". It was counted, but the toolkit expects the remaining questions to be skipped after a \"No\".";
                         $warnedYesAfterNo = true;
                     }
 
@@ -203,7 +229,7 @@ class ExcelParserService
             }
         }
 
-        return new ParsedAssessment($responsesByElement, $unansweredCodes, $defaultedCellCount, $warnings);
+        return new ParsedAssessment($responsesByElement, $unansweredCodes, $defaultedCellCount, $warnings, $template);
     }
 
     /**
@@ -223,8 +249,8 @@ class ExcelParserService
         return trim((string) preg_replace('/\s+/u', ' ', (string) $value));
     }
 
-    private function questionNumber(int $row): int
+    private function questionNumber(int $row, int $firstRow): int
     {
-        return $row - config('ncsb.questionnaire.first_row') + 1;
+        return $row - $firstRow + 1;
     }
 }

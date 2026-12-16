@@ -259,8 +259,8 @@
             was assessed; otherwise <em>Partially compliant</em>. It is not a legal determination of compliance.
         </p>
         <p class="small muted">
-            Risk by area is derived from the average maturity of the controls in each area of the NCSB v1.4 self-assessment.
-            Overall posture is the share of the 33 controls with at least one practice in place.
+            Risk by area is derived from the average maturity of the controls in each area of the NCSB {{ $report['template_version'] ?? 'v1.4' }} self-assessment.
+            Overall posture is the share of the {{ $report['element_count'] ?? 33 }} controls with at least one practice in place.
         </p>
     @endif
 </body>

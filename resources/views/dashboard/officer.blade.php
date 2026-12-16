@@ -67,8 +67,9 @@
         <div class="card shadow-sm mb-4">
             <div class="card-body text-center py-5">
                 <p class="lead mb-1">No assessments yet</p>
-                <p class="text-muted mb-3">Upload your first completed NCSB v1.4 toolkit to see maturity results and trends.</p>
-                <a href="{{ route('assessments.upload') }}" class="btn btn-primary">Upload assessment</a>
+                <p class="text-muted mb-3">Answer the NCSB questionnaire here, or upload a completed toolkit, to see maturity results and trends.</p>
+                <a href="{{ route('assessments.drafts.create') }}" class="btn btn-primary">Start assessment</a>
+                <a href="{{ route('assessments.upload') }}" class="btn btn-outline-primary">Upload completed toolkit</a>
             </div>
         </div>
     @endif

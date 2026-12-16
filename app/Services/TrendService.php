@@ -17,14 +17,16 @@ use Illuminate\Support\Collection;
 class TrendService
 {
     /**
-     * Deltas against the cycle immediately before this one, or null for the first cycle.
+     * Deltas against the cycle immediately before this one, or null for the first cycle and for a cycle whose
+     * sector scope or template scoring differs from the previous one (DECISIONS D-75).
      */
     public function computeTrend(Assessment $current): ?AssessmentTrend
     {
         $previous = $current->previous();
 
         if ($previous === null || $current->overall_band === Band::NotApplicable
-            || ($current->sector_id !== null && $current->disabledCoreCodes() !== $previous->disabledCoreCodes())) {
+            || ($current->sector_id !== null && $current->disabledCoreCodes() !== $previous->disabledCoreCodes())
+            || ! $current->usesComparableTemplate($previous)) {
             return null;
         }
 
@@ -109,7 +111,7 @@ class TrendService
     }
 
     /**
-     * Level of each of the 33 elements in every cycle, for the trend dashboard (D-36, proposal Table 5.2 trend coverage).
+     * Level of each core element in every cycle, for the trend dashboard (D-36, proposal Table 5.2 trend coverage).
      *
      * @param  Collection<int, Assessment>  $assessments  in chronological order
      * @return list<array{code: string, name: string, domain: Domain, levels: list<?int>, latest_delta: ?int}>
@@ -124,7 +126,7 @@ class TrendService
 
         $latestId = $assessments->last()?->id;
 
-        return NcsbElement::query()->orderBy('sort_order')->get()
+        return $this->elementsIn($assessments)
             ->map(function (NcsbElement $element) use ($rows, $assessments, $latestId): array {
                 $byAssessment = ($rows[$element->code] ?? collect())->keyBy('assessment_id');
 
@@ -140,6 +142,26 @@ class TrendService
                 ];
             })
             ->all();
+    }
+
+    /**
+     * The latest cycle's elements in questionnaire order, then any that only earlier templates had.
+     *
+     * @param  Collection<int, Assessment>  $assessments
+     * @return Collection<int, NcsbElement>
+     */
+    private function elementsIn(Collection $assessments): Collection
+    {
+        $templateIds = $assessments->pluck('ncsb_template_id')->filter()->unique();
+
+        return NcsbElement::query()
+            ->whereIn('ncsb_template_id', $templateIds)
+            ->orderByRaw('ncsb_template_id = ? desc', [$assessments->last()?->ncsb_template_id])
+            ->orderByDesc('ncsb_template_id')
+            ->orderBy('sort_order')
+            ->get()
+            ->unique('code')
+            ->values();
     }
 
     /**

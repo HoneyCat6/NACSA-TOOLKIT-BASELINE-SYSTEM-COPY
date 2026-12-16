@@ -7,7 +7,7 @@ Compliance deadline reminder
 {!! $deadline->description !!}
 @endif
 
-Uploading the completed NCSB v1.4 assessment for this cycle marks the deadline as met.
+Submitting or uploading the completed NCSB assessment for this cycle marks the deadline as met.
 @if ($acknowledgeUrl)
 
 If you are already working on it, acknowledge this reminder so the deadline is not escalated{!! $deadline->secondaryContact ? ' to '.$deadline->secondaryContact->name : '' !!} when the due date passes:

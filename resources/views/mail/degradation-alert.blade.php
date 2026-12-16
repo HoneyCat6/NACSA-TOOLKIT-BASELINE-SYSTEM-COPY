@@ -1,6 +1,6 @@
 @php($domainAlerts = $trend->alerts->reject->isForElement())
 @php($elementAlerts = $trend->alerts->filter->isForElement())
-The NCSB v1.4 assessment "{{ $trend->assessment->cycle_label }}" ({{ $trend->assessment->assessment_date->format('j M Y') }}) shows a decline compared with "{{ $trend->previousAssessment->cycle_label }}":
+The NCSB assessment "{{ $trend->assessment->cycle_label }}" ({{ $trend->assessment->assessment_date->format('j M Y') }}) shows a decline compared with "{{ $trend->previousAssessment->cycle_label }}":
 @if ($domainAlerts->isNotEmpty())
 
 Domains:

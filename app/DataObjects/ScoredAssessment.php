@@ -24,5 +24,6 @@ final readonly class ScoredAssessment
         public array $warnings,
         public ?int $sectorId = null,
         public array $sectorConstructLevels = [],
+        public ?int $templateId = null,
     ) {}
 }

@@ -11,6 +11,7 @@ use App\Enums\ElementStatus;
 use App\Enums\MaturityLevel;
 use App\Models\Assessment;
 use App\Models\NcsbElement;
+use App\Models\NcsbTemplate;
 use App\Models\Sector;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -25,10 +26,12 @@ class ScoringService
     /** @param array<int, int|string|null> $sectorLevels */
     public function score(ParsedAssessment $parsed, ?Sector $sector = null, array $sectorLevels = []): ScoredAssessment
     {
-        $disabled = $sector?->disabledCoreCodes() ?? [];
+        $template = $parsed->template ?? NcsbTemplate::current();
+        $references = $template?->elements ?? collect();
+        $disabled = array_values(array_intersect($sector?->disabledCoreCodes() ?? [], $references->pluck('code')->all()));
         $elements = [];
 
-        foreach (NcsbElement::query()->orderBy('sort_order')->get() as $reference) {
+        foreach ($references as $reference) {
             $isDisabled = in_array($reference->code, $disabled, true);
             $responses = $isDisabled
                 ? array_fill(0, $reference->question_count, null)
@@ -67,13 +70,14 @@ class ScoringService
             warnings: $parsed->warnings,
             sectorId: $sector?->id,
             sectorConstructLevels: $this->sectorConstructLevels($sector, $sectorLevels),
+            templateId: $template?->id,
         );
     }
 
     /**
-     * Persist a scored assessment and its 33 element rows. Call inside a transaction.
+     * Persist a scored assessment and its element rows. Call inside a transaction.
      *
-     * @param  array{created_by: int, assessment_date: mixed, cycle_label: string, original_filename: string, stored_path: string, file_hash: string}  $attributes
+     * @param  array{created_by: int, assessment_date: mixed, cycle_label: string, original_filename: ?string, stored_path: ?string, file_hash: ?string}  $attributes
      */
     public function persist(ScoredAssessment $scored, array $attributes): Assessment
     {
@@ -84,6 +88,7 @@ class ScoringService
 
         $assessment = Assessment::query()->create([
             ...$attributes,
+            'ncsb_template_id' => $scored->templateId,
             'sector_id' => $scored->sectorId,
             ...$domainScores,
             'overall_score' => $scored->overallScore,

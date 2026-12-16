@@ -13,8 +13,11 @@
                 @if ($assessment->sector)
                     · {{ $assessment->sector->name }}
                 @endif
-                · uploaded by {{ $assessment->creator->name }} on {{ $assessment->created_at->format('j M Y') }}
-                · <span class="text-break">{{ $assessment->original_filename }}</span>
+                · {{ $assessment->wasCompletedInSystem() ? 'submitted' : 'uploaded' }} by {{ $assessment->creator->name }} on {{ $assessment->created_at->format('j M Y') }}
+                · <span class="text-break">{{ $assessment->sourceLabel() }}</span>
+                @if ($assessment->template)
+                    · NCSB {{ $assessment->template->version }}
+                @endif
                 · <span class="badge text-bg-success">Validated</span>
             </p>
         </div>
@@ -37,7 +40,7 @@
                         'class' => 'fs-5',
                     ])
                     <div class="mt-2">Overall score <strong>{{ $assessment->overallScoreLabel() }}</strong></div>
-                    <div class="small text-muted">Share of {{ $assessment->sector ? 'applicable core elements' : 'the 33 elements' }} with at least one control implemented (0–1)</div>
+                    <div class="small text-muted">Share of {{ $assessment->sector ? 'applicable core elements' : 'the '.$assessment->coreElementCount().' elements' }} with at least one control implemented (0–1)</div>
                 </div>
             </div>
         </div>
@@ -50,7 +53,7 @@
                         <div class="small text-muted mt-2">Overall score compared with {{ $trend->previousAssessment->cycle_label }}</div>
                     @else
                         <div class="fs-5">—</div>
-                        <div class="small text-muted mt-2">{{ $assessment->sector ? 'No comparable previous cycle' : 'First cycle — trends start with the next upload' }}</div>
+                        <div class="small text-muted mt-2">{{ $assessment->sector || $hasPreviousCycle ? 'No comparable previous cycle' : 'First cycle — trends start with the next one' }}</div>
                     @endif
                 </div>
             </div>
@@ -80,7 +83,7 @@
             <h2 class="h6 alert-heading">{{ $unansweredElements->count() }} unanswered {{ Str::plural('element', $unansweredElements->count()) }}</h2>
             <p class="small mb-2">
                 These elements had every question left blank. They are shown as Unanswered, left out of domain scores,
-                and count as not implemented in the overall score until a complete file is uploaded.
+                and count as not implemented in the overall score until a complete assessment is recorded.
             </p>
             <ul class="small mb-2">
                 @foreach ($unansweredElements as $element)
@@ -88,7 +91,7 @@
                 @endforeach
             </ul>
             @can('create', App\Models\Assessment::class)
-                <a href="{{ route('assessments.upload') }}" class="btn btn-sm btn-warning">Upload a complete file as a new cycle</a>
+                <a href="{{ route('assessments.drafts.create') }}" class="btn btn-sm btn-warning">Start a complete assessment as a new cycle</a>
             @endcan
         </div>
     @endif
@@ -172,7 +175,7 @@
     <div class="card shadow-sm">
         <div class="card-header bg-white">
             <h2 class="h5 mb-0">Element results</h2>
-            <div class="small text-muted">Levels are computed from the Yes-count against the NCSB v1.4 thresholds — score cells in the file are ignored</div>
+            <div class="small text-muted">Levels are computed from the Yes-count against the NCSB {{ $assessment->template?->version }} thresholds{{ $assessment->wasCompletedInSystem() ? '' : ' — score cells in the file are ignored' }}</div>
         </div>
         <div class="table-responsive">
             <table class="table table-sm align-middle mb-0">
@@ -240,8 +243,8 @@
                     <div>
                         <h2 class="h6 text-danger mb-1">Delete this cycle</h2>
                         <p class="small text-muted mb-0">
-                            Permanently removes {{ $assessment->cycle_label }}, its results, trend, alerts and executive reports, and the stored file.
-                            The deletion and your reason are kept in the audit log. The same file can be uploaded again afterwards.
+                            Permanently removes {{ $assessment->cycle_label }}, its answers, results, trend, alerts and executive reports{{ $assessment->wasCompletedInSystem() ? '.' : ', and the stored file.' }}
+                            The deletion and your reason are kept in the audit log.{{ $assessment->wasCompletedInSystem() ? '' : ' The same file can be uploaded again afterwards.' }}
                         </p>
                     </div>
                     <button type="button" class="btn btn-outline-danger btn-sm" x-show="! open" @click="open = true">Delete cycle…</button>

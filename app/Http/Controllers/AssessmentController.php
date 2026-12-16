@@ -7,8 +7,10 @@ use App\Exceptions\TemplateValidationException;
 use App\Http\Requests\DeleteAssessmentRequest;
 use App\Http\Requests\UploadAssessmentRequest;
 use App\Models\Assessment;
+use App\Models\AssessmentDraft;
 use App\Models\AssessmentElement;
 use App\Models\AuditLog;
+use App\Models\NcsbTemplate;
 use App\Models\Sector;
 use App\Services\AssessmentImportService;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -26,6 +28,7 @@ class AssessmentController extends Controller
         Gate::authorize('viewAny', Assessment::class);
 
         return view('assessments.index', [
+            'drafts' => AssessmentDraft::query()->with(['creator', 'editor', 'sector', 'template.elements'])->latest('updated_at')->get(),
             'assessments' => Assessment::query()
                 ->with(['creator', 'sector'])
                 ->newestFirst()
@@ -38,6 +41,7 @@ class AssessmentController extends Controller
         Gate::authorize('create', Assessment::class);
 
         return view('assessments.upload', [
+            'templateVersions' => NcsbTemplate::query()->orderByDesc('is_current')->orderByDesc('id')->pluck('version'),
             'sectors' => Sector::query()->with(['constructs' => fn (HasMany $query) => $query->orderBy('code')])->orderBy('name')->get(),
             'recentAssessments' => Assessment::query()
                 ->with(['creator', 'sector'])
@@ -82,14 +86,14 @@ class AssessmentController extends Controller
 
         return redirect()
             ->route('assessments.index')
-            ->with('status', "{$assessment->cycle_label} was deleted. You can upload a corrected file as a new cycle.");
+            ->with('status', "{$assessment->cycle_label} was deleted. You can record a corrected assessment as a new cycle.");
     }
 
     public function show(Assessment $assessment): View
     {
         Gate::authorize('view', $assessment);
 
-        $assessment->load(['creator', 'sector', 'sectorConstructScores.sectorConstruct', 'elements.ncsbElement', 'trend.previousAssessment', 'trend.alerts.ncsbElement']);
+        $assessment->load(['creator', 'sector', 'template', 'sectorConstructScores.sectorConstruct', 'elements.ncsbElement', 'trend.previousAssessment', 'trend.alerts.ncsbElement']);
 
         $elements = $assessment->elements
             ->sortBy(fn (AssessmentElement $element): int => $element->ncsbElement->sort_order)
@@ -98,7 +102,8 @@ class AssessmentController extends Controller
         return view('assessments.show', [
             'assessment' => $assessment,
             'elements' => $elements,
-            'applicableCount' => $assessment->sector_id === null ? config('ncsb.element_count') : $elements->reject->isDisabled()->count(),
+            'applicableCount' => $assessment->sector_id === null ? $assessment->coreElementCount() : $elements->reject->isDisabled()->count(),
+            'hasPreviousCycle' => $assessment->previous() !== null,
             'unansweredElements' => $elements->filter(fn (AssessmentElement $element): bool => $element->status === ElementStatus::Unanswered),
         ]);
     }

@@ -7,7 +7,9 @@ use App\Http\Requests\Admin\StoreSectorConstructRequest;
 use App\Http\Requests\Admin\StoreSectorRequest;
 use App\Http\Requests\Admin\UpdateSectorCoreConstructRequest;
 use App\Models\NcsbElement;
+use App\Models\NcsbTemplate;
 use App\Models\Sector;
+use App\Models\SectorCoreConstruct;
 use App\Services\SectorConstructService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -21,12 +23,15 @@ class SectorConstructController extends Controller
 
         $sectors = Sector::query()->orderBy('name')->get();
         $sector ??= $sectors->first();
+        $template = NcsbTemplate::current();
 
         return view('admin.constructs.index', [
             'sectors' => $sectors,
             'sector' => $sector,
-            'core' => $sector ? NcsbElement::query()->orderBy('sort_order')->get() : [],
-            'overrides' => $sector?->coreConstructs()->get()->keyBy('ncsb_element_id') ?? collect(),
+            'template' => $template,
+            'core' => $sector && $template ? $template->elements : [],
+            'overrides' => $sector?->coreConstructs()->with('ncsbElement')->get()
+                ->keyBy(fn (SectorCoreConstruct $override): string => $override->ncsbElement->code) ?? collect(),
             'constructs' => $sector?->constructs()->orderBy('code')->get() ?? collect(),
         ]);
     }

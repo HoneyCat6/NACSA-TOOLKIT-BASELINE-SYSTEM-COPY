@@ -5,8 +5,8 @@
                 <tr>
                     <th scope="col">Cycle</th>
                     <th scope="col">Assessment date</th>
-                    <th scope="col">File</th>
-                    <th scope="col">Uploaded by</th>
+                    <th scope="col">Source</th>
+                    <th scope="col">Recorded by</th>
                     <th scope="col">Status</th>
                     <th scope="col">Overall band</th>
                 </tr>
@@ -19,7 +19,7 @@
                             <div class="small text-muted">{{ $assessment->sector->name }}</div>
                         @endif</td>
                         <td>{{ $assessment->assessment_date->format('j M Y') }}</td>
-                        <td class="text-break small">{{ $assessment->original_filename }}</td>
+                        <td class="text-break small">{{ $assessment->sourceLabel() }}</td>
                         <td>{{ $assessment->creator->name }}</td>
                         <td><span class="badge text-bg-success">Validated</span></td>
                         <td>

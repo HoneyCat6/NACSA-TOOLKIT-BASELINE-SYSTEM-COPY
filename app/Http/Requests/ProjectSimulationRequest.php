@@ -33,11 +33,11 @@ class ProjectSimulationRequest extends FormRequest
     }
 
     /**
-     * Only the 33 seeded element codes are accepted as keys.
+     * Only known element codes are accepted as keys.
      */
     protected function keyedByElementCode(): string
     {
-        return 'array:'.NcsbElement::query()->orderBy('sort_order')->pluck('code')->implode(',');
+        return 'array:'.NcsbElement::query()->distinct()->orderBy('code')->pluck('code')->implode(',');
     }
 
     /**

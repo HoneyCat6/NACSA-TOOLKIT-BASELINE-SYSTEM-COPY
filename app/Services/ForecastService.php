@@ -51,6 +51,10 @@ class ForecastService
             }
         }
 
+        if ($assessments->contains(fn (Assessment $assessment): bool => ! $assessment->usesComparableTemplate($latest))) {
+            return [...$result, 'unavailable' => 'The latest three assessments need NCSB templates that score the same elements the same way.'];
+        }
+
         if ($assessments->contains(fn (Assessment $assessment): bool => $assessment->unanswered_count > 0
             || $assessment->defaulted_cell_count > 0 || ! empty($assessment->parse_warnings))) {
             return [...$result, 'unavailable' => 'The latest three assessments include unanswered or flagged responses. Three complete assessments without response warnings are needed for a comparable forecast.'];

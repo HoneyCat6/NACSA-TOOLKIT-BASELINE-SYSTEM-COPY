@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\DataObjects\ParsedAssessment;
 use App\Enums\AuditCategory;
 use App\Enums\Role;
 use App\Exceptions\TemplateValidationException;
@@ -50,38 +51,22 @@ class AssessmentImportService
 
         try {
             return DB::transaction(function () use ($file, $cycleLabel, $assessmentDate, $uploader, $sectorId, $sectorLevels, &$storedPath): Assessment {
-                $sector = $sectorId === null ? null : Sector::query()->lockForUpdate()->findOrFail($sectorId);
-                if ($sector !== null) {
-                    $latest = $sector->assessments()->newestFirst()->first();
-
-                    if ($latest !== null && $assessmentDate->lte($latest->assessment_date)) {
-                        throw ValidationException::withMessages([
-                            'assessment_date' => "The assessment date must be later than the latest cycle, {$latest->cycle_label} ({$latest->assessment_date->format('j M Y')}).",
-                        ]);
-                    }
-                }
-
+                $sector = $this->lockSector($sectorId, $assessmentDate);
                 $parsed = $this->parser->parse($file->getRealPath(), $sector?->disabledCoreCodes() ?? []);
-                $scored = $this->scoring->score($parsed, $sector, $sectorLevels);
                 $storedPath = $file->store('assessments', self::Disk);
 
                 if ($storedPath === false) {
                     throw new RuntimeException('The assessment workbook could not be stored.');
                 }
-                $assessment = $this->scoring->persist($scored, [
+
+                $assessment = $this->record($parsed, [
                     'created_by' => $uploader->id,
                     'assessment_date' => $assessmentDate,
                     'cycle_label' => $cycleLabel,
                     'original_filename' => $file->getClientOriginalName(),
                     'stored_path' => $storedPath,
                     'file_hash' => hash_file('sha256', $file->getRealPath()),
-                ]);
-
-                $trend = $this->trends->computeTrend($assessment);
-
-                if ($trend !== null && $this->trends->detectDegradation($trend)->isNotEmpty()) {
-                    $this->notifyComplianceOfficers($trend);
-                }
+                ], $uploader, $sector, $sectorLevels);
 
                 $this->audit->log('assessment.upload', AuditCategory::Compliance, $assessment, [
                     'cycle_label' => $cycleLabel,
@@ -89,8 +74,6 @@ class AssessmentImportService
                     'overall_band' => $assessment->overall_band->value,
                     'sector_id' => $sector?->id,
                 ], $uploader);
-
-                $this->deadlines->markMetByUpload($assessment, $uploader);
 
                 return $assessment;
             });
@@ -105,6 +88,48 @@ class AssessmentImportService
 
             throw $exception;
         }
+    }
+
+    /**
+     * Lock the sector so its cycles are recorded one at a time, each later than the last (D-32).
+     */
+    public function lockSector(?int $sectorId, CarbonInterface $assessmentDate): ?Sector
+    {
+        if ($sectorId === null) {
+            return null;
+        }
+
+        $sector = Sector::query()->lockForUpdate()->findOrFail($sectorId);
+        $latest = $sector->assessments()->newestFirst()->first();
+
+        if ($latest !== null && $assessmentDate->lte($latest->assessment_date)) {
+            throw ValidationException::withMessages([
+                'assessment_date' => "The assessment date must be later than the latest cycle, {$latest->cycle_label} ({$latest->assessment_date->format('j M Y')}).",
+            ]);
+        }
+
+        return $sector;
+    }
+
+    /**
+     * Score and persist answers as a new cycle, with its trend, alerts and met deadlines. Call inside a transaction.
+     * Shared by uploaded workbooks and assessments completed in the system (DECISIONS D-73).
+     *
+     * @param  array{created_by: int, assessment_date: mixed, cycle_label: string, original_filename: ?string, stored_path: ?string, file_hash: ?string}  $attributes
+     * @param  array<int, int|string|null>  $sectorLevels
+     */
+    public function record(ParsedAssessment $parsed, array $attributes, User $officer, ?Sector $sector = null, array $sectorLevels = []): Assessment
+    {
+        $assessment = $this->scoring->persist($this->scoring->score($parsed, $sector, $sectorLevels), $attributes);
+        $trend = $this->trends->computeTrend($assessment);
+
+        if ($trend !== null && $this->trends->detectDegradation($trend)->isNotEmpty()) {
+            $this->notifyComplianceOfficers($trend);
+        }
+
+        $this->deadlines->markMetByUpload($assessment, $officer);
+
+        return $assessment;
     }
 
     /**
@@ -134,7 +159,10 @@ class AssessmentImportService
             $assessment->delete();
         });
 
-        Storage::disk(self::Disk)->delete($assessment->stored_path);
+        if ($assessment->stored_path !== null) {
+            Storage::disk(self::Disk)->delete($assessment->stored_path);
+        }
+
         Storage::disk(ReportService::Disk)->delete($reportPaths);
     }
 
